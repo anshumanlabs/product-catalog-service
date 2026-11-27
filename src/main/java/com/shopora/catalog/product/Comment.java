@@ -8,48 +8,83 @@ import java.time.LocalDate;
 @Entity
 @Table(name = "comments")
 public class Comment {
-    @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
-    private Long id;
+  @Id
+  @GeneratedValue(strategy = GenerationType.IDENTITY)
+  private Long id;
 
-    @NotBlank
-    @Column(nullable = false)
-    private String userName;
+  @NotBlank
+  @Column(nullable = false)
+  private String userName;
 
-    @Column(nullable = false)
-    private Integer rating;
+  @Column(nullable = false)
+  private Integer rating;
 
-    @NotBlank
-    @Column(nullable = false, columnDefinition = "TEXT")
-    private String comment;
+  @NotBlank
+  @Column(nullable = false, columnDefinition = "TEXT")
+  private String comment;
 
-    @Column(nullable = false)
-    private LocalDate date;
+  @Column(nullable = false)
+  private LocalDate date;
 
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "product_id", nullable = false)
-    @JsonIgnore
-    private Product product;
+  @ManyToOne(fetch = FetchType.LAZY)
+  @JoinColumn(name = "product_id", nullable = false)
+  @JsonIgnore
+  private Product product;
 
-    public Comment() {}
+  public Comment() {}
 
-    public Comment(String userName, Integer rating, String comment, LocalDate date) {
-        this.userName = userName;
-        this.rating = rating;
-        this.comment = comment;
-        this.date = date;
-    }
+  public Comment(String userName, Integer rating, String comment, LocalDate date) {
+    this.userName = userName;
+    this.rating = rating;
+    this.comment = comment;
+    this.date = date;
+  }
 
-    public Long getId() { return id; }
-    public void setId(Long id) { this.id = id; }
-    public String getUserName() { return userName; }
-    public void setUserName(String userName) { this.userName = userName; }
-    public Integer getRating() { return rating; }
-    public void setRating(Integer rating) { this.rating = rating; }
-    public String getComment() { return comment; }
-    public void setComment(String comment) { this.comment = comment; }
-    public LocalDate getDate() { return date; }
-    public void setDate(LocalDate date) { this.date = date; }
-    public Product getProduct() { return product; }
-    public void setProduct(Product product) { this.product = product; }
+  public Long getId() {
+    return id;
+  }
+
+  public void setId(Long id) {
+    this.id = id;
+  }
+
+  public String getUserName() {
+    return userName;
+  }
+
+  public void setUserName(String userName) {
+    this.userName = userName;
+  }
+
+  public Integer getRating() {
+    return rating;
+  }
+
+  public void setRating(Integer rating) {
+    this.rating = rating;
+  }
+
+  public String getComment() {
+    return comment;
+  }
+
+  public void setComment(String comment) {
+    this.comment = comment;
+  }
+
+  public LocalDate getDate() {
+    return date;
+  }
+
+  public void setDate(LocalDate date) {
+    this.date = date;
+  }
+
+  public Product getProduct() {
+    return product;
+  }
+
+  public void setProduct(Product product) {
+    this.product = product;
+  }
 }
