@@ -1,10 +1,9 @@
 package com.shopora.catalog.product;
 
-import jakarta.persistence.criteria.Predicate;
-import jakarta.validation.Valid;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
+
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -23,9 +22,13 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
+import jakarta.persistence.criteria.Predicate;
+import jakarta.validation.Valid;
+
 @RestController
 @RequestMapping("/api/products")
 public class ProductController {
+
   private final ProductRepository repo;
 
   public ProductController(ProductRepository repo) {
@@ -41,11 +44,15 @@ public class ProductController {
       @RequestParam(required = false) BigDecimal minPrice,
       @RequestParam(required = false) BigDecimal maxPrice,
       @PageableDefault(page = 0, size = 6) Pageable pageable) {
+
     Specification<Product> spec =
         (root, query, cb) -> {
           List<Predicate> predicates = new ArrayList<>();
 
-          if (category != null && !category.isEmpty() && !"all".equalsIgnoreCase(category)) {
+          predicates.add(cb.isTrue(root.get("active")));
+
+          if (category != null && !category.isBlank()
+              && !"all".equalsIgnoreCase(category)) {
             predicates.add(cb.equal(root.get("category"), category));
           }
 
@@ -54,61 +61,96 @@ public class ProductController {
           }
 
           if (minPrice != null) {
-            predicates.add(cb.ge(root.get("price"), minPrice));
+            predicates.add(cb.greaterThanOrEqualTo(root.get("price"), minPrice));
           }
 
           if (maxPrice != null && maxPrice.signum() > 0) {
-            predicates.add(cb.le(root.get("price"), maxPrice));
+            predicates.add(cb.lessThanOrEqualTo(root.get("price"), maxPrice));
           }
 
-          return cb.and(predicates.toArray(new Predicate[predicates.size()]));
+          return cb.and(predicates.toArray(new Predicate[0]));
         };
 
     Sort.Direction direction =
         "desc".equalsIgnoreCase(order) ? Sort.Direction.DESC : Sort.Direction.ASC;
 
-    Sort springSort =
-        switch (sortBy != null ? sortBy : "id") {
-          case "price" -> Sort.by(direction, "price");
-          case "rating" -> Sort.by(direction, "rating");
-          case "name" -> Sort.by(direction, "name");
-          default -> Sort.by(direction, "id");
+    String safeSortField =
+        switch (sortBy == null ? "id" : sortBy) {
+          case "price" -> "price";
+          case "rating" -> "rating";
+          case "name" -> "name";
+          default -> "id";
         };
 
     Pageable pageableWithSort =
-        PageRequest.of(pageable.getPageNumber(), pageable.getPageSize(), springSort);
+        PageRequest.of(
+            pageable.getPageNumber(),
+            Math.min(pageable.getPageSize(), 100),
+            Sort.by(direction, safeSortField));
 
     return repo.findAll(spec, pageableWithSort);
   }
 
+  @GetMapping("/lookup")
+  public List<Product> lookupByIds(@RequestParam List<Long> ids) {
+    if (ids == null || ids.isEmpty() || ids.size() > 100) {
+      throw new org.springframework.web.server.ResponseStatusException(
+          HttpStatus.BAD_REQUEST,
+          "Provide between 1 and 100 product IDs");
+    }
+
+    return repo.findByIdInAndActiveTrue(ids);
+  }
+
   @GetMapping("/{id}")
   public Product get(@PathVariable Long id) {
-    return repo.findById(id).orElseThrow(() -> new ProductNotFoundException(id));
+    Product product =
+        repo.findById(id).orElseThrow(() -> new ProductNotFoundException(id));
+
+    if (!product.isActive()) {
+      throw new org.springframework.web.server.ResponseStatusException(
+          HttpStatus.NOT_FOUND,
+          "Product is unavailable");
+    }
+
+    return product;
   }
 
   @PostMapping
   @ResponseStatus(HttpStatus.CREATED)
-  public Product create(@Valid @RequestBody Product p) {
-    return repo.save(p);
+  public Product create(@Valid @RequestBody Product product) {
+    return repo.save(product);
   }
 
   @PutMapping("/{id}")
   public Product update(@PathVariable Long id, @Valid @RequestBody Product input) {
-    Product p = repo.findById(id).orElseThrow(() -> new ProductNotFoundException(id));
-    p.setName(input.getName());
-    p.setSku(input.getSku());
-    p.setDescription(input.getDescription());
-    p.setCategory(input.getCategory());
-    p.setPrice(input.getPrice());
-    p.setStockQuantity(input.getStockQuantity());
-    p.setActive(input.isActive());
-    return repo.save(p);
+    Product product =
+        repo.findById(id).orElseThrow(() -> new ProductNotFoundException(id));
+
+    product.setName(input.getName());
+    product.setSku(input.getSku());
+    product.setCompanyName(input.getCompanyName());
+    product.setDescription(input.getDescription());
+    product.setCategory(input.getCategory());
+    product.setPrice(input.getPrice());
+    product.setOldPrice(input.getOldPrice());
+    product.setImage(input.getImage());
+    product.setRating(input.getRating());
+    product.setWarranty(input.getWarranty());
+    product.setDescriptionShort(input.getDescriptionShort());
+    product.setStockQuantity(input.getStockQuantity());
+    product.setActive(input.isActive());
+
+    return repo.save(product);
   }
 
   @DeleteMapping("/{id}")
   @ResponseStatus(HttpStatus.NO_CONTENT)
   public void delete(@PathVariable Long id) {
-    if (!repo.existsById(id)) throw new ProductNotFoundException(id);
+    if (!repo.existsById(id)) {
+      throw new ProductNotFoundException(id);
+    }
+
     repo.deleteById(id);
   }
 }
