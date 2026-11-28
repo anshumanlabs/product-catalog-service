@@ -11,6 +11,7 @@ import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.data.web.PageableDefault;
 import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -37,6 +38,7 @@ public class ProductController {
 
   @GetMapping
   public Page<Product> list(
+      @RequestParam(required = false) String q,
       @RequestParam(required = false) String category,
       @RequestParam(required = false) String sortBy,
       @RequestParam(required = false, defaultValue = "asc") String order,
@@ -50,6 +52,15 @@ public class ProductController {
           List<Predicate> predicates = new ArrayList<>();
 
           predicates.add(cb.isTrue(root.get("active")));
+
+          if (q != null && !q.isBlank()) {
+            String like = "%" + q.toLowerCase() + "%";
+            predicates.add(
+                cb.or(
+                    cb.like(cb.lower(root.get("name")), like),
+                    cb.like(cb.lower(root.get("description")), like),
+                    cb.like(cb.lower(root.get("sku")), like)));
+          }
 
           if (category != null && !category.isBlank()
               && !"all".equalsIgnoreCase(category)) {
@@ -89,6 +100,40 @@ public class ProductController {
             Sort.by(direction, safeSortField));
 
     return repo.findAll(spec, pageableWithSort);
+  }
+
+  @PostMapping("/{id}/reserve")
+  @ResponseStatus(HttpStatus.OK)
+  public Product reserveStock(
+      @PathVariable Long id, @RequestParam int quantity) {
+
+    Product product =
+        repo.findById(id).orElseThrow(() -> new ProductNotFoundException(id));
+
+    if (!product.isActive()) {
+      throw new ResponseStatusException(
+          HttpStatus.UNPROCESSABLE_CONTENT, "Product is unavailable");
+    }
+
+    if (product.getStockQuantity() < quantity) {
+      throw new ResponseStatusException(
+          HttpStatus.CONFLICT, "Insufficient stock for product: " + id);
+    }
+
+    product.setStockQuantity(product.getStockQuantity() - quantity);
+    return repo.save(product);
+  }
+
+  @PostMapping("/{id}/restore")
+  @ResponseStatus(HttpStatus.OK)
+  public Product restoreStock(
+      @PathVariable Long id, @RequestParam int quantity) {
+
+    Product product =
+        repo.findById(id).orElseThrow(() -> new ProductNotFoundException(id));
+
+    product.setStockQuantity(product.getStockQuantity() + quantity);
+    return repo.save(product);
   }
 
   @GetMapping("/lookup")

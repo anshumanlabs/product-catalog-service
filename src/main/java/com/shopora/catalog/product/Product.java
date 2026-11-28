@@ -65,6 +65,10 @@ public class Product {
   @Column(nullable = false)
   private boolean active = true;
 
+  @Version
+  @Column(nullable = false)
+  private Long version = 0L;
+
   @ManyToOne(fetch = FetchType.EAGER, optional = false, cascade = CascadeType.PERSIST)
   @JoinColumn(name = "seller_id", nullable = false)
   private Seller seller;

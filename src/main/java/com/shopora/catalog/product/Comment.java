@@ -16,6 +16,9 @@ public class Comment {
   @Column(nullable = false)
   private String userName;
 
+  @Column(nullable = true)
+  private String userId;
+
   @Column(nullable = false)
   private Integer rating;
 
@@ -40,6 +43,15 @@ public class Comment {
     this.date = date;
   }
 
+  public Comment(
+      String userName, String userId, Integer rating, String comment, LocalDate date) {
+    this.userName = userName;
+    this.userId = userId;
+    this.rating = rating;
+    this.comment = comment;
+    this.date = date;
+  }
+
   public Long getId() {
     return id;
   }
@@ -54,6 +66,14 @@ public class Comment {
 
   public void setUserName(String userName) {
     this.userName = userName;
+  }
+
+  public String getUserId() {
+    return userId;
+  }
+
+  public void setUserId(String userId) {
+    this.userId = userId;
   }
 
   public Integer getRating() {
